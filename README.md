@@ -1,21 +1,26 @@
-# AskSantorini.ai
+# askTemp
 
-Static site for **ASK SANTORINI AI**, a free live AI guide for Santorini visitors.
+Reusable frontend template for AI travel chat projects.
 
-The site includes the live chat interface, useful starter questions, partner CTA, lightweight legal notices, and a contact mailto workflow.
+This repository was refactored from AskSantorini.ai into a backend-agnostic static template. It preserves the existing frontend UI and chat experience while replacing live backend calls with a local mock response layer.
 
 ## Project Structure
 
-- `index.html` - page structure, SEO metadata, Open Graph tags, content sections
-- `styles.css` / `styles.min.css` - responsive styling, CSS variables, layout, cards, forms, modals
-- `script.js` / `script.min.js` - starter question interactions, contact mailto workflow, privacy/terms modals, live chat
-- `robots.txt` / `sitemap.xml` - search engine crawl directives
-- `_headers` - Cloudflare Pages security headers
-- `404.html` - static not-found fallback
+- `index.html` - page structure, SEO metadata, content sections, chat markup
+- `styles.css` / `styles.min.css` - original responsive styling and visual system
+- `styles-override.css` - original frontend overrides and interaction styling
+- `config/app-config.js` - frontend-only settings, with no API keys or endpoints
+- `core/chat-ui.js` - page behavior, translations, navigation, modals, chat wiring
+- `core/input-handler.js` - chat input, send behavior, and browser speech input
+- `core/message-renderer.js` - local DOM message rendering
+- `mock/mock-bot.js` - offline mock AI replies
+- `knowledge/` - optional sample destination content for future integrations
 
-## Local Development
+## Local Use
 
-Open `index.html` directly in a browser, or serve the folder with any static server:
+Open `index.html` directly in a browser. The chat works offline with mock responses and makes no backend requests.
+
+You can also serve the folder with any static server:
 
 ```bash
 python3 -m http.server 8787
@@ -27,60 +32,24 @@ Then visit:
 http://localhost:8787
 ```
 
-## Live AI Chat Architecture
+## Chat Architecture
 
-The live chat flow is:
-
-```text
-Frontend -> Cloudflare Worker -> Gemini API
-```
-
-Worker endpoint:
+Current template flow:
 
 ```text
-https://white-fog-d126.avatar68.workers.dev
+Frontend -> mock/mock-bot.js -> local dummy reply
 ```
 
-The frontend expects the Worker to return:
+There are no Worker URLs, API keys, Gemini calls, or backend `fetch` calls in the frontend.
+
+To connect a real backend later, replace or wrap `mock/mock-bot.js` with an adapter that returns:
 
 ```json
 { "reply": "..." }
 ```
 
-Security:
+Keep backend URLs and secrets outside this template unless a specific project intentionally adds them.
 
-- No API keys are stored in the frontend.
-- The Gemini API key is stored as the Cloudflare Worker secret `GEMINI_API_KEY`.
+## Deployment
 
-CSP:
-
-- `connect-src` allows `https://white-fog-d126.avatar68.workers.dev`.
-
-## Partner Knowledge
-
-Partner data is currently stored in Markdown knowledge files.
-These files are not automatically used by the live Worker unless their content is injected into the Worker prompt/context.
-To make the bot actively use partner data, the Worker must later include selected partner context in its Gemini request.
-
-## Deploy to Cloudflare Pages
-
-1. Push these files to a Git repository.
-2. In Cloudflare Pages, create a new project from that repository.
-3. Use these build settings:
-
-   ```text
-   Framework preset: None
-   Build command: leave empty
-   Build output directory: /
-   ```
-
-4. Deploy.
-5. Connect the custom domain `asksantorini.ai` in Cloudflare when ready.
-
-## Next Updates
-
-- Add richer live-chat guidance based on visitor context.
-- Replace the contact mailto flow with a privacy-friendly contact backend if needed.
-- Add real privacy and terms pages before collecting data.
-- Add real partner links only after partnerships are confirmed.
-- Add analytics only if privacy-friendly and clearly disclosed.
+This is a static frontend and can be deployed on any static host. No build step is required.

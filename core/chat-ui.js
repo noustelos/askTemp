@@ -39,7 +39,7 @@ const translations = {
     chatSampleAnswer1: "Tell me your area, time available and mood: beach, sunset, food, tour or something easy. I’ll suggest a simple plan.",
     chatSampleQuestion2: "Best sunset spot tonight?",
     chatSampleAnswer2: "Oia is famous but crowded. Imerovigli and Firostefani are calmer, while a sunset catamaran is a more relaxed premium option.",
-    geminiNote: "AI answers may need verification for schedules, prices and availability.",
+    aiNote: "AI answers may need verification for schedules, prices and availability.",
     aiAttribution: "Powered by advanced AI for real-time travel guidance.",
     demoFeature: "Start with intent",
     questionsTitle: "What do you want to know first?",
@@ -227,7 +227,7 @@ const translations = {
     chatSampleAnswer1: "Πες μου περιοχή, διαθέσιμο χρόνο και διάθεση: παραλία, ηλιοβασίλεμα, φαγητό, εκδρομή ή κάτι χαλαρό. Θα σου προτείνω ένα απλό πλάνο.",
     chatSampleQuestion2: "Καλύτερο ηλιοβασίλεμα απόψε;",
     chatSampleAnswer2: "Η Οία είναι διάσημη αλλά γεμάτη κόσμο. Το Ημεροβίγλι και το Φηροστεφάνι είναι πιο ήρεμα, ενώ το καταμαράν στο ηλιοβασίλεμα είναι πιο χαλαρή premium επιλογή.",
-    geminiNote: "Οι AI απαντήσεις μπορεί να χρειάζονται επιβεβαίωση για δρομολόγια, τιμές και διαθεσιμότητα.",
+    aiNote: "Οι AI απαντήσεις μπορεί να χρειάζονται επιβεβαίωση για δρομολόγια, τιμές και διαθεσιμότητα.",
     aiAttribution: "Υποστηρίζεται από προηγμένη τεχνητή νοημοσύνη για ταξιδιωτική καθοδήγηση σε πραγματικό χρόνο.",
     demoFeature: "Ξεκίνα με πρόθεση",
     questionsTitle: "Τι θέλεις να μάθεις πρώτα;",
@@ -394,13 +394,12 @@ const acceptCookies = document.querySelector("#accept-cookies");
 const essentialCookies = document.querySelector("#essential-cookies");
 const languageButtons = document.querySelectorAll("[data-language]");
 const languageToggle = document.querySelector(".language-toggle");
-const workerUrl = "https://white-fog-d126.avatar68.workers.dev";
 const chatBox = document.getElementById("chat-box");
 const userInput = document.getElementById("user-input");
 const sendBtn = document.getElementById("send-btn");
 const micBtn = document.getElementById("mic-btn");
-const cookieStorageKey = "askSantoriniCookiePreference";
-const languageStorageKey = "preferredLanguage";
+const cookieStorageKey = window.AskTempConfig?.cookieStorageKey || "askTempCookiePreference";
+const languageStorageKey = window.AskTempConfig?.languageStorageKey || "preferredLanguage";
 let currentLanguage = "en";
 
 if (currentYear) {
@@ -842,274 +841,24 @@ document.querySelectorAll("dialog").forEach((modal) => {
   });
 });
 
-function appendMessage(text, className) {
-  if (!chatBox) return null;
-
-  const msgDiv = document.createElement("div");
-  const id = "msg-" + Date.now() + "-" + Math.random().toString(36).slice(2);
-
-  msgDiv.id = id;
-  msgDiv.className = className;
-  msgDiv.innerText = text;
-
-  chatBox.appendChild(msgDiv);
-  chatBox.scrollTop = chatBox.scrollHeight;
-
-  return id;
-}
-
-async function sendMessage(text) {
-  const cleanText = String(text || "").trim();
-
-  if (!cleanText) return;
-  if (!chatBox || !userInput) return;
-
-  const copy = translations[currentLanguage];
-
-  appendMessage(cleanText, "user-message");
-  userInput.value = "";
-  userInput.disabled = true;
-  if (sendBtn) sendBtn.disabled = true;
-
-  const loadingId = appendMessage(copy.thinkingMessage, "bot-message loading");
-
-  try {
-    const response = await fetch(workerUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        message: cleanText
-      })
-    });
-
-    let data = null;
-
-    try {
-      data = await response.json();
-    } catch (jsonError) {
-      throw new Error("Worker did not return valid JSON.");
-    }
-
-    if (!response.ok) {
-      throw new Error(data?.error || "Worker request failed.");
-    }
-
-    const loadingEl = loadingId ? document.getElementById(loadingId) : null;
-    if (loadingEl) loadingEl.remove();
-
-    appendMessage(data?.reply || copy.noReplyMessage, "bot-message");
-
-  } catch (error) {
-    console.error("AskSantorini chat error:", error);
-
-    const loadingEl = loadingId ? document.getElementById(loadingId) : null;
-    if (loadingEl) loadingEl.remove();
-
-    appendMessage(copy.disconnectedMessage, "bot-message error");
-
-  } finally {
-    userInput.disabled = false;
-    if (sendBtn) sendBtn.disabled = false;
-    userInput.focus();
-  }
-}
-
-if (sendBtn && userInput) {
-  sendBtn.addEventListener("click", () => {
-    sendMessage(userInput.value);
-  });
-
-  userInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      sendMessage(userInput.value);
-    }
-  });
-}
-
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-
-// WhatsApp-level continuous voice input UX
-if (micBtn && userInput && SpeechRecognition) {
-    const micStatus = document.getElementById("mic-status");
-    function setMicStatus(state) {
-      // Lightweight, non-intrusive status
-      if (!micStatus) return;
-      let txt = "";
-      if (state === STATE.listening) txt = translations[currentLanguage]?.listeningAria || "Listening…";
-      else if (state === STATE.processing) txt = "Processing…";
-      else txt = "Ready";
-      micStatus.textContent = txt;
-      micStatus.className = "mic-status mic-status-" + (state === STATE.listening ? "listening" : state === STATE.processing ? "processing" : "ready");
-    }
-  // --- State Machine ---
-  const STATE = { idle: 0, listening: 1, processing: 2 };
-  let state = STATE.idle;
-  let recognition = null;
-  let autoRestartTimeout = null;
-  let lastStableTranscript = "";
-
-  function getCurrentSpeechLanguage() {
-    const htmlLang = document.documentElement.lang || "en";
-    const savedLang =
-      getStoredValue(languageStorageKey) ||
-      getStoredValue("askSantoriniLang") ||
-      getStoredValue("language") ||
-      "";
-    const currentLang = (htmlLang || savedLang || "en").toLowerCase();
-    if (currentLang.startsWith("el")) return "el-GR";
-    return "en-US";
-  }
-
-  function setState(newState) {
-    state = newState;
-  }
-
-  function resetMicButton() {
-      setMicStatus(STATE.idle);
-    const copy = translations[currentLanguage];
-    micBtn.classList.remove("recording");
-    micBtn.setAttribute("aria-label", copy.micAria);
-    micBtn.textContent = "🎤";
-  }
-
-  function setMicListening() {
-      setMicStatus(STATE.listening);
-    micBtn.classList.add("recording");
-    micBtn.setAttribute("aria-label", translations[currentLanguage].listeningAria);
-    micBtn.textContent = "■";
-  }
-
-  function startRecognition() {
-      let recognitionHadResult = false;
-    if (recognition) {
-      recognition.onend = null;
-      recognition.onerror = null;
-      recognition.onresult = null;
-      recognition.onaudioend = null;
-      recognition.onnomatch = null;
-      try { recognition.stop(); } catch {}
-    }
-    recognition = new SpeechRecognition();
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-    recognition.lang = getCurrentSpeechLanguage();
-
-    let finalTranscript = "";
-    let lastResultTime = Date.now();
-
-    recognition.onstart = () => {
-      setState(STATE.listening);
-      setMicListening();
-      lastStableTranscript = userInput.value;
-    };
-
-    recognition.onresult = (event) => {
-        recognitionHadResult = true;
-      let interim = "";
-      finalTranscript = "";
-      for (let i = 0; i < event.results.length; ++i) {
-        const res = event.results[i];
-        if (res.isFinal) {
-          finalTranscript += res[0].transcript;
-        } else {
-          interim += res[0].transcript;
-        }
-      }
-      // Stream interim + final into input
-      userInput.value = (finalTranscript + interim).trim();
-      lastResultTime = Date.now();
-      // Show partials instantly
-      if (userInput.value.trim()) {
-        lastStableTranscript = userInput.value;
-      }
-    };
-
-    recognition.onend = () => {
-      setState(STATE.processing);
-      setMicStatus(STATE.processing);
-      resetMicButton();
-      // If no result and Greek, fallback to last stable
-      const isGreek = recognition && recognition.lang && recognition.lang.startsWith("el");
-      if (!recognitionHadResult && isGreek) {
-        // No error, just fallback
-        userInput.value = lastStableTranscript;
-      } else if (userInput.value.trim()) {
-        lastStableTranscript = userInput.value;
-      }
-      // Auto-recovery: restart if not idle
-      if (state !== STATE.idle) {
-        autoRestartTimeout = setTimeout(() => {
-          if (state !== STATE.idle) startRecognition();
-        }, 350);
-      }
-    };
-
-    recognition.onerror = (event) => {
-      // Silently auto-recover on error, fallback for Greek
-      setState(STATE.processing);
-      setMicStatus(STATE.processing);
-      resetMicButton();
-      const isGreek = recognition && recognition.lang && recognition.lang.startsWith("el");
-      if (isGreek && userInput.value.trim() === "") {
-        userInput.value = lastStableTranscript;
-      }
-      if (state !== STATE.idle) {
-        autoRestartTimeout = setTimeout(() => {
-          if (state !== STATE.idle) startRecognition();
-        }, 350);
-      }
-    };
-
-    recognition.onspeechend = () => {
-      setState(STATE.processing);
-      setMicStatus(STATE.processing);
-      try { recognition.stop(); } catch {}
-      resetMicButton();
-      if (userInput.value.trim()) {
-        lastStableTranscript = userInput.value;
-      }
-    };
-  }
-
-  micBtn.addEventListener("click", () => {
-    if (state === STATE.idle) {
-      setState(STATE.listening);
-      setMicListening();
-      setMicStatus(STATE.listening);
-      startRecognition();
-    } else {
-      setState(STATE.idle);
-      setMicStatus(STATE.idle);
-      if (recognition) try { recognition.stop(); } catch {}
-      resetMicButton();
-      if (userInput.value.trim()) {
-        lastStableTranscript = userInput.value;
-      }
-    }
-  });
-
-  // If user types or edits input, cancel voice
-  userInput.addEventListener("input", () => {
-    if (state !== STATE.idle) {
-      setState(STATE.idle);
-      setMicStatus(STATE.idle);
-      if (recognition) try { recognition.stop(); } catch {}
-      resetMicButton();
-    }
-  });
-
-  // On page unload, cleanup
-  window.addEventListener("beforeunload", () => {
-    if (recognition) try { recognition.stop(); } catch {}
-  });
-
-} else if (micBtn) {
-  micBtn.style.display = "none";
-}
 
 setLanguage(getInitialLanguage());
+
+window.AskTempChatUI = {
+  getCurrentLanguage: () => currentLanguage,
+  getCopy: (language = currentLanguage) => translations[language] || translations.en,
+  getStoredValue,
+  languageStorageKey,
+  setLanguage
+};
+
+window.AskTempInputHandler?.init({
+  chatBox,
+  userInput,
+  sendBtn,
+  micBtn,
+  getCurrentLanguage: window.AskTempChatUI.getCurrentLanguage,
+  getCopy: window.AskTempChatUI.getCopy,
+  getStoredValue,
+  languageStorageKey
+});
