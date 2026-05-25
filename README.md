@@ -1,55 +1,76 @@
 # askTemp
 
-Reusable frontend template for AI travel chat projects.
+Config-driven frontend engine for AI travel chat products.
 
-This repository was refactored from AskSantorini.ai into a backend-agnostic static template. It preserves the existing frontend UI and chat experience while replacing live backend calls with a local mock response layer.
+The core code is destination-agnostic. City behavior lives in config modules only, so a new travel assistant can be launched by adding one config file and choosing it with `?city=city-key` or `APP_CONFIG.defaultCity`.
 
-## Project Structure
+## Structure
 
-- `index.html` - page structure, SEO metadata, content sections, chat markup
-- `styles.css` / `styles.min.css` - original responsive styling and visual system
-- `styles-override.css` - original frontend overrides and interaction styling
-- `config/app-config.js` - frontend-only settings, with no API keys or endpoints
-- `core/chat-ui.js` - page behavior, translations, navigation, modals, chat wiring
-- `core/input-handler.js` - chat input, send behavior, and browser speech input
-- `core/message-renderer.js` - local DOM message rendering
-- `mock/mock-bot.js` - offline mock AI replies
-- `knowledge/` - optional sample destination content for future integrations
+- `core/ui.js` - page behavior, SEO application, navigation, CTA wiring
+- `core/chat.js` - chat input and send flow
+- `core/voice.js` - browser speech input
+- `core/renderer.js` - message rendering
+- `shared/system-engine.js` - config loading, SEO/schema/link helpers
+- `shared/message-handler.js` - config-driven mock response handling
+- `config/*.config.js` - city configs for brand, SEO, UI text, prompts, CTA prefills and mock replies
 
-## Local Use
+## City Configs
 
-Open `index.html` directly in a browser. The chat works offline with mock responses and makes no backend requests.
+Each city config exports:
 
-You can also serve the folder with any static server:
+```js
+export const CITY_CONFIG = {
+  cityName: "Example",
+  brandName: "AskExample.ai",
+  seo: {
+    title: "",
+    description: "",
+    ogTitle: "",
+    ogDescription: ""
+  },
+  systemPrompt: `
+    You are an AI travel assistant for {CITY}.
+    Answer only within context of {CITY}.
+  `,
+  ui: {
+    primaryColor: "",
+    accentColor: "",
+    heroTitle: "",
+    placeholderText: ""
+  }
+};
+```
+
+Included configs:
+
+- `config/santorini.config.js`
+- `config/paros.config.js`
+- `config/london.config.js`
+- `config/sydney.config.js`
+
+## Run
+
+Use a static server:
 
 ```bash
 python3 -m http.server 8787
 ```
 
-Then visit:
+Then open:
 
 ```text
-http://localhost:8787
+http://localhost:8787/?city=santorini
+http://localhost:8787/?city=paros
+http://localhost:8787/?city=london
+http://localhost:8787/?city=sydney
 ```
 
-## Chat Architecture
+## Backend
 
-Current template flow:
+No backend is required. The current chat flow is:
 
 ```text
-Frontend -> mock/mock-bot.js -> local dummy reply
+Frontend -> shared/message-handler.js -> config-driven mock reply
 ```
 
-There are no Worker URLs, API keys, Gemini calls, or backend `fetch` calls in the frontend.
-
-To connect a real backend later, replace or wrap `mock/mock-bot.js` with an adapter that returns:
-
-```json
-{ "reply": "..." }
-```
-
-Keep backend URLs and secrets outside this template unless a specific project intentionally adds them.
-
-## Deployment
-
-This is a static frontend and can be deployed on any static host. No build step is required.
+There are no Worker URLs, API keys, model-provider calls, or backend `fetch` calls in the frontend.

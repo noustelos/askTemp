@@ -19,5 +19,5 @@
 /core/*
   Cache-Control: public, max-age=86400
 
-/mock/*
+/shared/*
   Cache-Control: public, max-age=86400
